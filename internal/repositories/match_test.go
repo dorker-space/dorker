@@ -46,7 +46,7 @@ func matchUnitRepo(t *testing.T) (*repositories.MatchRepository, sqlmock.Sqlmock
 	t.Helper()
 
 	db, mock := newMatchMock(t)
-	repo, err := repositories.NewMatchRepository(db, matchUnitConfig())
+	repo, err := repositories.NewMatchRepository(db, matchUnitConfig(), repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo, mock
@@ -79,13 +79,13 @@ func TestNewMatchRepository(t *testing.T) {
 		{name: "both nil", want: repositories.ErrNilDB},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo, err := repositories.NewMatchRepository(tt.db, tt.cfg)
+			repo, err := repositories.NewMatchRepository(tt.db, tt.cfg, repositoryLogger(t))
 			require.ErrorIs(t, err, tt.want)
 			assert.Nil(t, repo)
 		})
 	}
 
-	repo, err := repositories.NewMatchRepository(db, matchUnitConfig())
+	repo, err := repositories.NewMatchRepository(db, matchUnitConfig(), repositoryLogger(t))
 	require.NoError(t, err)
 	assert.NotNil(t, repo)
 	assert.Equal(t, models.PipelineStatus("APPLIED"), models.Applied)
@@ -226,7 +226,7 @@ func TestMatchVersionFallbackAndLimits(t *testing.T) {
 	db, mock := newMatchMock(t)
 	cfg := matchUnitConfig()
 	cfg.Matches.MinAcceptedVersion = ""
-	repo, err := repositories.NewMatchRepository(db, cfg)
+	repo, err := repositories.NewMatchRepository(db, cfg, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectQuery("SELECT m.id FROM matches").WithArgs("0.3.1", 12).

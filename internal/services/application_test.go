@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 	"dorker/internal/services"
@@ -24,7 +25,7 @@ func TestApplicationServiceCreateListGetUpdateAndValidation(t *testing.T) {
 	classifier := mocks.NewMockProfileMaterialClassifier(t)
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	generator := mocks.NewMockApplicationGenerator(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := services.NewApplicationService(nil, matches, classifier, profile, generator, logger)
 	require.ErrorIs(t, err, services.ErrNilRepository)
@@ -155,7 +156,7 @@ func TestApplicationServiceRegenerateReusesMaterialsAndSerializesPerID(t *testin
 	classifier := mocks.NewMockProfileMaterialClassifier(t)
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	generator := mocks.NewMockApplicationGenerator(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	svc, err := services.NewApplicationService(repo, matches, classifier, profile, generator, logger)
 	require.NoError(t, err)

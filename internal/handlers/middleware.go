@@ -6,11 +6,13 @@ import (
 	"runtime/debug"
 	"slices"
 
+	"dorker/internal/logger"
+
 	"github.com/gorilla/mux"
 )
 
 // RecoveryMiddleware catches handler panics, logs stack traces, and writes a safe 500 JSON error.
-func RecoveryMiddleware(logger Logger) mux.MiddlewareFunc {
+func RecoveryMiddleware(logger logger.Logger) mux.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {

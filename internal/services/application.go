@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 
@@ -36,7 +37,7 @@ type ApplicationService struct {
 	classifier ProfileMaterialClassifier
 	profile    LegacyProfileSnapshot
 	generator  ApplicationGenerator
-	logger     Logger
+	logger     logger.Logger
 	locks      *keyedMutex[int]
 }
 
@@ -47,7 +48,7 @@ func NewApplicationService(
 	classifier ProfileMaterialClassifier,
 	profile LegacyProfileSnapshot,
 	generator ApplicationGenerator,
-	logger Logger,
+	logger logger.Logger,
 ) (*ApplicationService, error) {
 	if repo == nil {
 		return nil, ErrNilRepository

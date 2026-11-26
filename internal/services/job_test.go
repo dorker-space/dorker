@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 	"dorker/internal/services/mocks"
@@ -16,7 +17,7 @@ import (
 )
 
 func TestJobServiceConstructorsAndReads(t *testing.T) {
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 	repo := mocks.NewMockJobRepository(t)
 
 	_, err := services.NewJobService(nil, logger)
@@ -70,7 +71,7 @@ func TestJobServiceScrapeJobWorkflowAndErrors(t *testing.T) {
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	scraper := mocks.NewMockJobScraper(t)
 	signal := mocks.NewMockSummarySignal(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	svc, err := services.NewJobService(
 		repo,

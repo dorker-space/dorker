@@ -1,10 +1,12 @@
 package services_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 	"dorker/internal/services"
@@ -16,7 +18,7 @@ import (
 )
 
 func TestMatchServiceConstructorAndQueries(t *testing.T) {
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 	_, err := services.NewMatchService(nil, logger)
 	require.ErrorIs(t, err, services.ErrNilRepository)
 
@@ -95,9 +97,31 @@ func TestMatchServiceConstructorAndQueries(t *testing.T) {
 	assert.Zero(t, emptyCounts.Suitable)
 }
 
+func TestMatchServiceLogsQueryErrors(t *testing.T) {
+	repo := mocks.NewMockMatchRepository(t)
+	log := logmocks.NewMockLogger(t)
+	svc, err := services.NewMatchService(repo, log)
+	require.NoError(t, err)
+
+	failure := errors.New("query failed")
+	repo.EXPECT().GetMatches(t.Context(), ([]models.SuitabilityTier)(nil), ([]string)(nil), 10, 0).
+		Return(nil, 0, failure).Once()
+	log.EXPECT().ErrorContext(t.Context(), "list matches failed", []any{"error", failure}).Once()
+
+	_, _, err = svc.ListMatches(t.Context(), nil, nil, 10, 0)
+	require.ErrorIs(t, err, failure)
+
+	repo.EXPECT().GetApplicationMatches(t.Context(), ([]models.SuitabilityTier)(nil), ([]string)(nil), 10, 0).
+		Return(nil, 0, failure).Once()
+	log.EXPECT().ErrorContext(t.Context(), "list application matches failed", []any{"error", failure}).Once()
+
+	_, _, err = svc.ListApplicationMatches(t.Context(), nil, nil, 10, 0)
+	require.ErrorIs(t, err, failure)
+}
+
 func TestMatchServiceDebugReportAndStatus(t *testing.T) {
 	repo := mocks.NewMockMatchRepository(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	svc, err := services.NewMatchService(repo, logger)
 	require.NoError(t, err)

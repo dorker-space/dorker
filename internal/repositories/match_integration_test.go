@@ -21,7 +21,7 @@ func matchIntegrationRepo(t *testing.T) *repositories.MatchRepository {
 	t.Helper()
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewMatchRepository(repositoryTestDB, matchUnitConfig())
+	repo, err := repositories.NewMatchRepository(repositoryTestDB, matchUnitConfig(), repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo
@@ -597,7 +597,7 @@ func TestMatchCandidateStateVersionsAndFallbackIntegration(t *testing.T) {
 	// Empty minimum version falls back to the configured current version (0.10 > 0.3).
 	cfg := matchUnitConfig()
 	cfg.Matches.CurrentVersion, cfg.Matches.MinAcceptedVersion = "0.10.0", ""
-	fallback, err := repositories.NewMatchRepository(repositoryTestDB, cfg)
+	fallback, err := repositories.NewMatchRepository(repositoryTestDB, cfg, repositoryLogger(t))
 	require.NoError(t, err)
 	jobs, err = fallback.GetMatchedJobs(t.Context(), 7*24*time.Hour, 1000)
 	require.NoError(t, err)
@@ -637,7 +637,7 @@ func TestMatchCandidateRankingDatesLimitsAndIntervalsIntegration(t *testing.T) {
 
 	// PostgreSQL semantic-version failures retain the underlying driver error.
 	cfg := &repositories.Config{Matches: repositories.MatchesConfig{CurrentVersion: "not-semver"}}
-	invalid, err := repositories.NewMatchRepository(repositoryTestDB, cfg)
+	invalid, err := repositories.NewMatchRepository(repositoryTestDB, cfg, repositoryLogger(t))
 	require.NoError(t, err)
 	_, err = invalid.GetMatchedJobs(t.Context(), time.Hour, 10)
 

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 )
 
@@ -35,6 +36,7 @@ type legacyXMLPart struct {
 // It exists only as a temporary compatibility bridge until prompts migrate to DB-backed
 // profile and evidence storage.
 type LegacyXMLProfileRepository struct {
+	logger    logger.Logger
 	content   string
 	root      *legacyXMLNode
 	materials map[string]models.Material
@@ -42,23 +44,35 @@ type LegacyXMLProfileRepository struct {
 }
 
 // NewLegacyXMLProfileRepository loads and parses the legacy XML profile file at profilePath.
-func NewLegacyXMLProfileRepository(profilePath string) (*LegacyXMLProfileRepository, error) {
+func NewLegacyXMLProfileRepository(profilePath string, log logger.Logger) (*LegacyXMLProfileRepository, error) {
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
 	if strings.TrimSpace(profilePath) == "" {
 		return nil, ErrEmptyLegacyProfilePath
 	}
 
 	data, err := os.ReadFile(profilePath)
 	if err != nil {
+		log.Error("read legacy profile XML failed", "error", err)
+
 		return nil, fmt.Errorf("read legacy profile XML: %w", err)
 	}
 
-	return NewLegacyXMLProfileRepositoryFromBytes(data)
+	return NewLegacyXMLProfileRepositoryFromBytes(data, log)
 }
 
 // NewLegacyXMLProfileRepositoryFromBytes parses raw legacy profile XML content into a read-only snapshot.
-func NewLegacyXMLProfileRepositoryFromBytes(data []byte) (*LegacyXMLProfileRepository, error) {
+func NewLegacyXMLProfileRepositoryFromBytes(data []byte, log logger.Logger) (*LegacyXMLProfileRepository, error) {
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
 	docRoot, err := parseLegacyXMLDocument(data)
 	if err != nil {
+		log.Error("parse legacy profile XML failed", "error", err)
+
 		return nil, err
 	}
 
@@ -67,11 +81,14 @@ func NewLegacyXMLProfileRepositoryFromBytes(data []byte) (*LegacyXMLProfileRepos
 	}
 
 	repo := &LegacyXMLProfileRepository{
+		logger:  log,
 		content: string(data),
 		root:    docRoot,
 	}
 
 	if err := repo.collectMaterials(); err != nil {
+		log.Error("index legacy profile materials failed", "error", err)
+
 		return nil, err
 	}
 
@@ -167,6 +184,8 @@ func (r *LegacyXMLProfileRepository) GetMaterials() []models.Material {
 func (r *LegacyXMLProfileRepository) GetMaterial(materialID string) (models.Material, error) {
 	material, ok := r.materials[materialID]
 	if !ok {
+		r.logger.Debug("legacy profile material not found", "material_id", materialID)
+
 		return models.Material{}, fmt.Errorf("%w: %s", ErrLegacyMaterialNotFound, materialID)
 	}
 
@@ -260,6 +279,12 @@ func (r *LegacyXMLProfileRepository) queryBlocks(tagName, attrKey string) ([]mod
 
 func parseLegacyXMLDocument(data []byte) (*legacyXMLNode, error) {
 	decoder := xml.NewDecoder(bytes.NewReader(data))
+	// Profiles are Markdown blocks with XML-like delimiters, not XML documents.
+	// Allow common loose markup without rewriting source text or
+	// applying HTML nesting rules that would change hierarchical material IDs.
+	decoder.Strict = false
+	decoder.Entity = xml.HTMLEntity
+
 	docRoot := &legacyXMLNode{attrs: map[string]string{}}
 	stack := []*legacyXMLNode{docRoot}
 

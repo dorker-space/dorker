@@ -19,7 +19,7 @@ func integrationJobRepo(t *testing.T) *repositories.JobRepository {
 
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewJobRepository(repositoryTestDB, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(repositoryTestDB, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo

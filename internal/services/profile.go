@@ -5,16 +5,10 @@ import (
 	"errors"
 	"fmt"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 )
-
-// Logger defines structured logging used by services.
-type Logger interface {
-	Info(msg string, args ...any)
-	Warn(msg string, args ...any)
-	Error(msg string, args ...any)
-}
 
 // ProfileRepository defines persistence operations needed by ProfileService.
 type ProfileRepository interface {
@@ -25,12 +19,12 @@ type ProfileRepository interface {
 // ProfileService manages the configured owner's structured application profile.
 type ProfileService struct {
 	repo   ProfileRepository
-	logger Logger
+	logger logger.Logger
 	userID int
 }
 
 // NewProfileService constructs an owner-scoped ProfileService.
-func NewProfileService(repo ProfileRepository, logger Logger, userID int) (*ProfileService, error) {
+func NewProfileService(repo ProfileRepository, logger logger.Logger, userID int) (*ProfileService, error) {
 	if repo == nil {
 		return nil, ErrNilRepository
 	}
@@ -54,6 +48,8 @@ func NewProfileService(repo ProfileRepository, logger Logger, userID int) (*Prof
 func (s *ProfileService) GetProfile(ctx context.Context) (*models.UserProfile, error) {
 	profile, err := s.repo.GetProfile(ctx, s.userID)
 	if err != nil {
+		s.logger.ErrorContext(ctx, "load owner profile failed", "user_id", s.userID, "error", err)
+
 		return nil, mapProfileRepositoryError(err)
 	}
 
@@ -66,6 +62,8 @@ func (s *ProfileService) UpdateProfile(
 ) (*models.UserProfile, error) {
 	profile, err := s.repo.UpdateProfile(ctx, s.userID, update)
 	if err != nil {
+		s.logger.ErrorContext(ctx, "update owner profile failed", "user_id", s.userID, "error", err)
+
 		return nil, mapProfileRepositoryError(err)
 	}
 

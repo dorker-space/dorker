@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 	"dorker/internal/services/mocks"
@@ -56,7 +57,7 @@ func TestDiscussionServiceLifecycleStreamingAndLockRelease(t *testing.T) {
 	model := mocks.NewMockDiscussionModel(t)
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	classifier := mocks.NewMockProfileMaterialClassifier(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := services.NewDiscussionService(store, matches, model, profile, classifier, logger, services.DiscussionConfig{})
 	require.ErrorIs(t, err, services.ErrInvalidDiscussionCfg)
@@ -200,7 +201,7 @@ func TestDiscussionServiceSlidingWindowConfirmedMaterialsAndReplyFailure(t *test
 	model := mocks.NewMockDiscussionModel(t)
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	classifier := mocks.NewMockProfileMaterialClassifier(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	svc, err := services.NewDiscussionService(store, matches, model, profile, classifier, logger, services.DiscussionConfig{
 		UserID:          1,

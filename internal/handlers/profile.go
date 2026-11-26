@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -40,11 +41,11 @@ type ProfileService interface {
 // ProfileHandler exposes HTTP endpoints for reading and updating the candidate profile.
 type ProfileHandler struct {
 	service ProfileService
-	logger  Logger
+	logger  logger.Logger
 }
 
 // NewProfileHandler constructs a ProfileHandler with validated dependencies.
-func NewProfileHandler(service ProfileService, logger Logger) (*ProfileHandler, error) {
+func NewProfileHandler(service ProfileService, logger logger.Logger) (*ProfileHandler, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}

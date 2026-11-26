@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -97,15 +98,20 @@ const (
 // JobTierClassifier evaluates jobs via TypeSafe Jev and assigns suitability tiers.
 type JobTierClassifier struct {
 	client TypeSafeClient
+	logger logger.Logger
 }
 
 // NewJobTierClassifier constructs a JobTierClassifier using the supplied TypeSafe client.
-func NewJobTierClassifier(client TypeSafeClient) (*JobTierClassifier, error) {
+func NewJobTierClassifier(client TypeSafeClient, log logger.Logger) (*JobTierClassifier, error) {
 	if client == nil {
 		return nil, ErrNilTypeSafeClient
 	}
 
-	return &JobTierClassifier{client: client}, nil
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
+	return &JobTierClassifier{client: client, logger: log}, nil
 }
 
 // Classify scores a job against the legacy profile CV and preferences and assigns a tier.
@@ -138,6 +144,8 @@ func (c *JobTierClassifier) Classify(
 		Questions: jobTierQuestions(),
 	})
 	if err != nil {
+		c.logger.ErrorContext(ctx, "classify job failed", "job_id", job.ID, "error", err)
+
 		return nil, err
 	}
 

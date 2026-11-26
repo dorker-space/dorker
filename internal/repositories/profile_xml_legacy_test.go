@@ -35,7 +35,7 @@ func TestLegacyXMLProfileRepositoryParsesSyntheticProfile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "profile.xml")
 	require.NoError(t, os.WriteFile(path, []byte(syntheticLegacyProfileXML), 0o600))
 
-	repo, err := repositories.NewLegacyXMLProfileRepository(path)
+	repo, err := repositories.NewLegacyXMLProfileRepository(path, repositoryLogger(t))
 	require.NoError(t, err)
 
 	assert.Equal(t, syntheticLegacyProfileXML, repo.FullDump())
@@ -100,22 +100,22 @@ func TestLegacyXMLProfileRepositoryParsesSyntheticProfile(t *testing.T) {
 }
 
 func TestLegacyXMLProfileRepositoryErrors(t *testing.T) {
-	_, err := repositories.NewLegacyXMLProfileRepository("")
+	_, err := repositories.NewLegacyXMLProfileRepository("", repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrEmptyLegacyProfilePath)
 
-	_, err = repositories.NewLegacyXMLProfileRepository(filepath.Join(t.TempDir(), "missing.xml"))
+	_, err = repositories.NewLegacyXMLProfileRepository(filepath.Join(t.TempDir(), "missing.xml"), repositoryLogger(t))
 	require.ErrorIs(t, err, os.ErrNotExist)
 
-	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte("<not_profile/>"))
+	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte("<not_profile/>"), repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrInvalidLegacyProfileXML)
 
-	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile><projects><project>missing name</project></projects></profile>`))
+	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile><projects><project>missing name</project></projects></profile>`), repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrInvalidLegacyProfileXML)
 
-	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile><projects><project name="dup">A</project><project name="dup">B</project></projects></profile>`))
+	_, err = repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile><projects><project name="dup">A</project><project name="dup">B</project></projects></profile>`), repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrInvalidLegacyProfileXML)
 
-	repo, err := repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile></profile>`))
+	repo, err := repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(`<profile></profile>`), repositoryLogger(t))
 	require.NoError(t, err)
 
 	_, err = repo.GetCV()
@@ -132,4 +132,57 @@ func TestLegacyXMLProfileRepositoryErrors(t *testing.T) {
 
 	_, err = repo.GetMaterial("missing.id")
 	require.ErrorIs(t, err, repositories.ErrLegacyMaterialNotFound)
+}
+
+func TestLegacyXMLProfileRepositoryAcceptsLooseMarkdownBlocks(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		source string
+		text   string
+		id     string
+	}{
+		{
+			name: "bare ampersands in Markdown and attributes",
+			source: `<profile><projects><project name="R&D">
+# R&D
+Built APIs & tools.
+[Example](https://example.com/?a=1&b=2)
+</project></projects></profile>`,
+			text: "# R&D\nBuilt APIs & tools.\n[Example](https://example.com/?a=1&b=2)",
+			id:   "R&D",
+		},
+		{
+			name:   "unquoted attribute",
+			source: `<profile><projects><project name=backend>APIs & tools</project></projects></profile>`,
+			text:   "APIs & tools",
+			id:     "backend",
+		},
+		{
+			name:   "mismatched nested closing tags",
+			source: `<profile><projects><project name="R&D"><summary>APIs & tools</project></projects></profile>`,
+			text:   "APIs & tools",
+			id:     "R&D",
+		},
+		{
+			name:   "known and unknown entities",
+			source: `<profile><projects><project name="R&D">Research &amp; development &mdash; &custom;</project></projects></profile>`,
+			text:   "Research & development — &custom;",
+			id:     "R&D",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, err := repositories.NewLegacyXMLProfileRepositoryFromBytes([]byte(tc.source), repositoryLogger(t))
+			require.NoError(t, err)
+			assert.Equal(t, tc.source, repo.FullDump())
+
+			materials := repo.GetProjects()
+			require.Len(t, materials, 1)
+			assert.Equal(t, "profile.projects.project."+tc.id, materials[0].ID)
+			assert.Equal(t, tc.text, materials[0].Text)
+
+			indexed, err := repo.GetMaterial(materials[0].ID)
+			require.NoError(t, err)
+			assert.Equal(t, materials[0], indexed)
+		})
+	}
 }

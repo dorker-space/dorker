@@ -40,7 +40,7 @@ func applicationTestRepo(t *testing.T) (*repositories.ApplicationPacketRepositor
 	db, mock := applicationTestMock(t)
 	repo, err := repositories.NewApplicationPacketRepository(db, &repositories.Config{
 		Applications: repositories.ApplicationsConfig{CurrentVersion: "v2.3.4", Iteration: 8},
-	})
+	}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo, mock
@@ -59,16 +59,16 @@ func applicationTestRows(questions, materials any) *sqlmock.Rows {
 }
 
 func TestApplicationPacketConstructorAndValidation(t *testing.T) {
-	repo, err := repositories.NewApplicationPacketRepository(nil, &repositories.Config{})
+	repo, err := repositories.NewApplicationPacketRepository(nil, &repositories.Config{}, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilDB)
 	assert.Nil(t, repo)
 
 	db, _ := applicationTestMock(t)
-	repo, err = repositories.NewApplicationPacketRepository(db, nil)
+	repo, err = repositories.NewApplicationPacketRepository(db, nil, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilConfig)
 	assert.Nil(t, repo)
 
-	repo, err = repositories.NewApplicationPacketRepository(db, &repositories.Config{})
+	repo, err = repositories.NewApplicationPacketRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 	_, err = repo.SavePacket(t.Context(), nil)
 	require.ErrorIs(t, err, repositories.ErrNilApplicationPacket)

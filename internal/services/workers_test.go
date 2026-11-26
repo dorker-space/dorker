@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 	"dorker/internal/services/mocks"
@@ -22,7 +23,7 @@ func TestClassificationWorkerCycleAndRun(t *testing.T) {
 	classifier := mocks.NewMockJobClassifier(t)
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
 	signal := mocks.NewMockSummarySignal(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := services.NewClassificationWorker(matches, classifier, profile, signal, logger, services.ClassificationWorkerConfig{
 		Interval: -time.Second,
@@ -78,7 +79,7 @@ func TestClassificationWorkerCycleAndRun(t *testing.T) {
 func TestSummaryWorkerProcessPendingAndNotifyWakeup(t *testing.T) {
 	matches := mocks.NewMockSummaryMatchRepository(t)
 	generator := mocks.NewMockSummaryGenerator(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := services.NewSummaryWorker(matches, generator, logger, services.SummaryWorkerConfig{BatchSize: -1})
 	require.ErrorIs(t, err, services.ErrInvalidWorkerConfig)

@@ -10,12 +10,14 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"dorker/internal/clients"
 	"dorker/internal/handlers"
+	"dorker/internal/logger"
 	"dorker/internal/repositories"
 	"dorker/internal/services"
 
@@ -34,9 +36,9 @@ const defineIterationQuery = `
 
 // Application setup sentinel errors.
 var (
-	ErrNilConfig    = errors.New("configuration cannot be nil")
-	ErrNilAppLogger = errors.New("logger cannot be nil")
-	ErrNilDBHandle  = errors.New("database handle cannot be nil")
+	ErrNilConfig        = errors.New("configuration cannot be nil")
+	ErrNilDBHandle      = errors.New("database handle cannot be nil")
+	ErrInvalidLogFormat = errors.New("log format must be json or text")
 )
 
 // RouteRegistrar mounts HTTP endpoints onto a gorilla/mux router.
@@ -65,7 +67,7 @@ type App struct {
 	TypeSafeClient       *clients.TypeSafeClient
 	ClassificationWorker *services.ClassificationWorker
 	SummaryWorker        *services.SummaryWorker
-	Logger               *slog.Logger
+	Logger               logger.Logger
 	ShutdownTimeout      time.Duration
 }
 
@@ -153,7 +155,7 @@ func AdjustRuntimeVersions(ctx context.Context, db sqlx.QueryerContext, cfg *Con
 
 // NewRouter creates a gorilla/mux router with recovery/CORS middleware, /health, and registrars.
 func NewRouter(
-	logger handlers.Logger, allowedOrigins []string, registrars ...RouteRegistrar,
+	logger logger.Logger, allowedOrigins []string, registrars ...RouteRegistrar,
 ) *mux.Router {
 	router := mux.NewRouter()
 	recovery := handlers.RecoveryMiddleware(logger)
@@ -196,26 +198,27 @@ func isNilRegistrar(registrar RouteRegistrar) bool {
 
 // SetupHTTPServer connects dependencies, adjusts runtime versions, wires handlers/workers, and builds App.
 func SetupHTTPServer(
-	ctx context.Context, cfg *Config, logger *slog.Logger, opts ...AppOption,
+	ctx context.Context, cfg *Config, opts ...AppOption,
 ) (*App, error) {
 	if cfg == nil {
 		return nil, ErrNilConfig
-	}
-
-	if logger == nil {
-		return nil, ErrNilAppLogger
 	}
 
 	options := resolveAppOptions(opts...)
 
 	cfg.ApplyDefaults()
 
+	log, err := newAppLogger(cfg.Log)
+	if err != nil {
+		return nil, err
+	}
+
 	db, err := ConnectToPostgres(ctx, cfg.Postgres)
 	if err != nil {
 		return nil, err
 	}
 
-	app, err := buildAppWithOptions(ctx, db, cfg, logger, options)
+	app, err := buildAppWithOptions(ctx, db, cfg, log, options)
 	if err != nil {
 		_ = db.Close()
 
@@ -229,21 +232,50 @@ func SetupHTTPServer(
 
 // BuildAppWithDB wires repositories, AI clients, classifiers, services, handlers, and workers onto db.
 func BuildAppWithDB(
-	ctx context.Context, db *sqlx.DB, cfg *Config, logger *slog.Logger, opts ...AppOption,
+	ctx context.Context, db *sqlx.DB, cfg *Config, opts ...AppOption,
 ) (*App, error) {
 	if cfg == nil {
 		return nil, ErrNilConfig
-	}
-
-	if logger == nil {
-		return nil, ErrNilAppLogger
 	}
 
 	if db == nil {
 		return nil, ErrNilDBHandle
 	}
 
-	return buildAppWithOptions(ctx, db, cfg, logger, resolveAppOptions(opts...))
+	cfg.ApplyDefaults()
+
+	log, err := newAppLogger(cfg.Log)
+	if err != nil {
+		return nil, err
+	}
+
+	return buildAppWithOptions(ctx, db, cfg, log, resolveAppOptions(opts...))
+}
+
+// newAppLogger owns process logging configuration and construction.
+func newAppLogger(cfg LogConfig) (logger.Logger, error) {
+	setDefaultString(&cfg.Level, defaultLogLevel)
+	setDefaultString(&cfg.Format, defaultLogFormat)
+
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(strings.TrimSpace(cfg.Level))); err != nil {
+		return nil, fmt.Errorf("parse log level: %w", err)
+	}
+
+	opts := &slog.HandlerOptions{Level: level}
+
+	var handler slog.Handler
+
+	switch strings.ToLower(strings.TrimSpace(cfg.Format)) {
+	case "json":
+		handler = slog.NewJSONHandler(os.Stdout, opts)
+	case "text":
+		handler = slog.NewTextHandler(os.Stdout, opts)
+	default:
+		return nil, fmt.Errorf("%w: %q", ErrInvalidLogFormat, cfg.Format)
+	}
+
+	return logger.New(handler)
 }
 
 func resolveAppOptions(opts ...AppOption) appOptions {
@@ -259,7 +291,7 @@ func resolveAppOptions(opts ...AppOption) appOptions {
 }
 
 func buildAppWithOptions(
-	ctx context.Context, db *sqlx.DB, cfg *Config, logger *slog.Logger, options appOptions,
+	ctx context.Context, db *sqlx.DB, cfg *Config, logger logger.Logger, options appOptions,
 ) (*App, error) {
 	if err := AdjustRuntimeVersions(ctx, db, cfg); err != nil {
 		return nil, err
@@ -278,7 +310,7 @@ func buildAppWithOptions(
 		}
 	}()
 
-	repos, err := buildRepositories(db, cfg)
+	repos, err := buildRepositories(db, cfg, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -365,35 +397,35 @@ func buildAIClients(cfg *Config) (aiBundle, error) {
 	}, nil
 }
 
-func buildRepositories(db *sqlx.DB, cfg *Config) (repositoryBundle, error) {
-	xmlProfile, err := repositories.NewLegacyXMLProfileRepository(cfg.App.ProfileXMLPath)
+func buildRepositories(db *sqlx.DB, cfg *Config, log logger.Logger) (repositoryBundle, error) {
+	xmlProfile, err := repositories.NewLegacyXMLProfileRepository(cfg.App.ProfileXMLPath, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("load legacy profile XML: %w", err)
 	}
 
 	repoCfg := cfg.RepositoryConfig()
 
-	jobRepo, err := repositories.NewJobRepository(db, repoCfg)
+	jobRepo, err := repositories.NewJobRepository(db, repoCfg, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("create job repository: %w", err)
 	}
 
-	matchRepo, err := repositories.NewMatchRepository(db, repoCfg)
+	matchRepo, err := repositories.NewMatchRepository(db, repoCfg, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("create match repository: %w", err)
 	}
 
-	appRepo, err := repositories.NewApplicationPacketRepository(db, repoCfg)
+	appRepo, err := repositories.NewApplicationPacketRepository(db, repoCfg, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("create application repository: %w", err)
 	}
 
-	discussionRepo, err := repositories.NewDiscussionRepository(db, repoCfg)
+	discussionRepo, err := repositories.NewDiscussionRepository(db, repoCfg, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("create discussion repository: %w", err)
 	}
 
-	profileRepo, err := repositories.NewProfileRepository(db, repoCfg)
+	profileRepo, err := repositories.NewProfileRepository(db, repoCfg, log)
 	if err != nil {
 		return repositoryBundle{}, fmt.Errorf("create profile repository: %w", err)
 	}
@@ -412,16 +444,16 @@ func buildServices(
 	repos repositoryBundle,
 	ai aiBundle,
 	cfg *Config,
-	logger *slog.Logger,
+	logger logger.Logger,
 	scraper services.JobScraper,
 ) (serviceBundle, error) {
-	jobClassifier, err := services.NewJobTierClassifier(ai.typeSafe)
+	jobClassifier, err := services.NewJobTierClassifier(ai.typeSafe, logger)
 	if err != nil {
 		return serviceBundle{}, fmt.Errorf("create job classifier: %w", err)
 	}
 
 	profileClassifier, err := services.NewProfileClassifier(
-		ai.typeSafe, services.WithRejectBlockThreshold(cfg.TypeSafe.RejectBlockThreshold),
+		ai.typeSafe, logger, services.WithRejectBlockThreshold(cfg.TypeSafe.RejectBlockThreshold),
 	)
 	if err != nil {
 		return serviceBundle{}, fmt.Errorf("create profile classifier: %w", err)
@@ -463,7 +495,7 @@ func buildDomainServices(
 	repos repositoryBundle,
 	ai aiBundle,
 	cfg *Config,
-	logger *slog.Logger,
+	logger logger.Logger,
 	jobSvc *services.JobService,
 	profileClassifier *services.ProfileClassifier,
 	classificationWorker *services.ClassificationWorker,
@@ -507,7 +539,7 @@ func buildDomainServices(
 	}, nil
 }
 
-func buildRouter(svcs serviceBundle, cfg *Config, logger *slog.Logger) (*mux.Router, error) {
+func buildRouter(svcs serviceBundle, cfg *Config, logger logger.Logger) (*mux.Router, error) {
 	jobHandler, err := handlers.NewJobHandler(svcs.job, logger)
 	if err != nil {
 		return nil, fmt.Errorf("create job handler: %w", err)
@@ -552,7 +584,7 @@ func GracefulShutdown(app *App) {
 
 	logger := app.Logger
 	if logger == nil {
-		logger = slog.Default()
+		logger, _ = newAppLogger(LogConfig{}) // Default configuration always creates a valid logger.
 	}
 
 	appCtx, appCancel := context.WithCancel(context.Background())
@@ -592,7 +624,7 @@ type workerRunner interface {
 }
 
 func startWorkerLoop(
-	ctx context.Context, wg *sync.WaitGroup, logger *slog.Logger, name string, worker workerRunner,
+	ctx context.Context, wg *sync.WaitGroup, logger logger.Logger, name string, worker workerRunner,
 ) {
 	if isNilWorker(worker) {
 		return
@@ -618,7 +650,7 @@ func isNilWorker(worker workerRunner) bool {
 }
 
 func shutdownAppResources(
-	app *App, appCancel context.CancelFunc, logger *slog.Logger, wg *sync.WaitGroup,
+	app *App, appCancel context.CancelFunc, logger logger.Logger, wg *sync.WaitGroup,
 ) {
 	appCancel()
 

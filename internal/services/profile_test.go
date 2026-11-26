@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 	"dorker/internal/services"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestMockLogger(t *testing.T) {
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 	require.NotNil(t, logger)
 
 	logger.EXPECT().Info("service initialized", []any{"component", "profile"}).Once()
@@ -23,7 +24,7 @@ func TestMockLogger(t *testing.T) {
 
 func TestProfileServiceConstructorValidation(t *testing.T) {
 	repo := mocks.NewMockProfileRepository(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := services.NewProfileService(nil, logger, 17)
 	require.ErrorIs(t, err, services.ErrNilRepository)
@@ -37,7 +38,7 @@ func TestProfileServiceConstructorValidation(t *testing.T) {
 
 func TestProfileServiceGetUpdateAndErrorTranslation(t *testing.T) {
 	repo := mocks.NewMockProfileRepository(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	svc, err := services.NewProfileService(repo, logger, 17)
 	require.NoError(t, err)
@@ -69,6 +70,7 @@ func TestProfileServiceGetUpdateAndErrorTranslation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo.EXPECT().UpdateProfile(t.Context(), 17, update).Return(nil, tc.repoErr).Once()
+			logger.EXPECT().ErrorContext(t.Context(), "update owner profile failed", []any{"user_id", 17, "error", tc.repoErr}).Once()
 
 			_, err := svc.UpdateProfile(t.Context(), update)
 			require.ErrorIs(t, err, tc.expected)
@@ -77,6 +79,7 @@ func TestProfileServiceGetUpdateAndErrorTranslation(t *testing.T) {
 
 	unexpectedErr := errors.New("connection lost")
 	repo.EXPECT().GetProfile(t.Context(), 17).Return(nil, unexpectedErr).Once()
+	logger.EXPECT().ErrorContext(t.Context(), "load owner profile failed", []any{"user_id", 17, "error", unexpectedErr}).Once()
 
 	_, err = svc.GetProfile(t.Context())
 	require.ErrorIs(t, err, unexpectedErr)

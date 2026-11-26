@@ -21,7 +21,7 @@ func applicationIntegrationRepo(t *testing.T) *repositories.ApplicationPacketRep
 
 	repo, err := repositories.NewApplicationPacketRepository(repositoryTestDB, &repositories.Config{
 		Applications: repositories.ApplicationsConfig{CurrentVersion: "v2.3.4", Iteration: 8},
-	})
+	}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo

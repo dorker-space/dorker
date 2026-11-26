@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -107,11 +108,11 @@ func MatchResponseFromDomain(match models.MatchedJob) MatchResponse {
 // MatchHandler exposes HTTP endpoints for querying matches, counts, debug payloads, and updates.
 type MatchHandler struct {
 	service MatchService
-	logger  Logger
+	logger  logger.Logger
 }
 
 // NewMatchHandler constructs a MatchHandler with validated dependencies.
-func NewMatchHandler(service MatchService, logger Logger) (*MatchHandler, error) {
+func NewMatchHandler(service MatchService, logger logger.Logger) (*MatchHandler, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}

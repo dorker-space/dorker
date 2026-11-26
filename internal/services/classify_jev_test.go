@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 	"dorker/internal/services/mocks"
@@ -15,12 +16,16 @@ import (
 )
 
 func TestJobTierClassifierScoringAndHardGate(t *testing.T) {
-	_, err := services.NewJobTierClassifier(nil)
+	log := logmocks.NewMockLogger(t)
+	_, err := services.NewJobTierClassifier(nil, log)
 	require.ErrorIs(t, err, services.ErrNilTypeSafeClient)
 
 	client := mocks.NewMockTypeSafeClient(t)
+	_, err = services.NewJobTierClassifier(client, nil)
+	require.ErrorIs(t, err, services.ErrNilLogger)
+
 	profile := mocks.NewMockLegacyProfileSnapshot(t)
-	clf, err := services.NewJobTierClassifier(client)
+	clf, err := services.NewJobTierClassifier(client, log)
 	require.NoError(t, err)
 
 	job := models.Job{ID: "job-1", Title: "Go Backend Engineer", Description: "Distributed systems"}
@@ -73,14 +78,18 @@ func TestJobTierClassifierScoringAndHardGate(t *testing.T) {
 }
 
 func TestProfileClassifierSelectionAndContextBoundaries(t *testing.T) {
-	_, err := services.NewProfileClassifier(nil)
+	log := logmocks.NewMockLogger(t)
+	_, err := services.NewProfileClassifier(nil, log)
 	require.ErrorIs(t, err, services.ErrNilTypeSafeClient)
 
 	client := mocks.NewMockTypeSafeClient(t)
-	_, err = services.NewProfileClassifier(client, services.WithRejectBlockThreshold(1.5))
+	_, err = services.NewProfileClassifier(client, nil)
+	require.ErrorIs(t, err, services.ErrNilLogger)
+
+	_, err = services.NewProfileClassifier(client, log, services.WithRejectBlockThreshold(1.5))
 	require.ErrorIs(t, err, services.ErrInvalidThreshold)
 
-	clf, err := services.NewProfileClassifier(client)
+	clf, err := services.NewProfileClassifier(client, log)
 	require.NoError(t, err)
 
 	profile := mocks.NewMockLegacyProfileSnapshot(t)

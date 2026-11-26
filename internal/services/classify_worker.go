@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 )
 
@@ -32,7 +33,7 @@ type ClassificationWorker struct {
 	classifier    JobClassifier
 	profile       LegacyProfileSnapshot
 	summarySignal SummarySignal
-	logger        Logger
+	logger        logger.Logger
 	interval      time.Duration
 	lookback      time.Duration
 	batchLimit    int
@@ -44,7 +45,7 @@ func NewClassificationWorker(
 	classifier JobClassifier,
 	profile LegacyProfileSnapshot,
 	summarySignal SummarySignal,
-	logger Logger,
+	logger logger.Logger,
 	cfg ClassificationWorkerConfig,
 ) (*ClassificationWorker, error) {
 	if matches == nil {

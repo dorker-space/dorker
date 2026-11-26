@@ -18,6 +18,7 @@ func clearConfigEnvironment(t *testing.T) {
 	for _, name := range []string{
 		"MATCHES_MODEL", "MATCHES_CURRENT_VERSION", "MATCHES_MIN_ACCEPTED_VERSION",
 		"MATCHES_ITERATION", "APPLICATIONS_CURRENT_VERSION", "APPLICATIONS_ITERATION",
+		"LOG_LEVEL", "LOG_FORMAT",
 	} {
 		t.Setenv(name, "")
 		require.NoError(t, os.Unsetenv(name))
@@ -28,6 +29,7 @@ func TestLoadConfigYAMLAndEnvironmentOverrides(t *testing.T) {
 	clearConfigEnvironment(t)
 	t.Setenv("MATCHES_MODEL", "override-model")
 	t.Setenv("APPLICATIONS_ITERATION", "7")
+	t.Setenv("LOG_LEVEL", "debug")
 
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte(`
@@ -39,6 +41,9 @@ matches:
 applications:
   current_version: 2.0.0
   iteration: 4
+log:
+  level: warn
+  format: text
 `), 0o600))
 
 	cfg, err := internal.LoadConfig(path)
@@ -48,6 +53,7 @@ applications:
 		Model: "override-model", CurrentVersion: "1.2.0", MinAcceptedVersion: "1.1.0", Iteration: 3,
 	}, cfg.Matches)
 	assert.Equal(t, internal.ApplicationsConfig{CurrentVersion: "2.0.0", Iteration: 7}, cfg.Applications)
+	assert.Equal(t, internal.LogConfig{Level: "debug", Format: "text"}, cfg.Log)
 }
 
 func TestLoadConfigEnvironmentOnly(t *testing.T) {
@@ -55,6 +61,7 @@ func TestLoadConfigEnvironmentOnly(t *testing.T) {
 	t.Setenv("MATCHES_CURRENT_VERSION", "1.2.0")
 	t.Setenv("MATCHES_ITERATION", "2")
 	t.Setenv("APPLICATIONS_CURRENT_VERSION", "1.0.0")
+	t.Setenv("LOG_FORMAT", "text")
 
 	cfg, err := internal.LoadConfig("")
 	require.NoError(t, err)
@@ -62,6 +69,8 @@ func TestLoadConfigEnvironmentOnly(t *testing.T) {
 	assert.Equal(t, 2, cfg.Matches.Iteration)
 	assert.Empty(t, cfg.Matches.MinAcceptedVersion)
 	assert.Equal(t, "1.0.0", cfg.Applications.CurrentVersion)
+	cfg.ApplyDefaults()
+	assert.Equal(t, internal.LogConfig{Level: "info", Format: "text"}, cfg.Log)
 }
 
 func TestLoadConfigDoesNotHideFileErrors(t *testing.T) {
@@ -124,6 +133,7 @@ func TestConfigDefaultsConnectionStringAndConfigPath(t *testing.T) {
 
 	cfg.ApplyDefaults()
 	assert.Equal(t, "dorker-api", cfg.App.ID)
+	assert.Equal(t, internal.LogConfig{Level: "info", Format: "json"}, cfg.Log)
 	assert.Equal(t, "127.0.0.1", cfg.App.Host)
 	assert.Equal(t, "8000", cfg.App.Port)
 	assert.Equal(t, 975840884, cfg.App.OwnerUserID)

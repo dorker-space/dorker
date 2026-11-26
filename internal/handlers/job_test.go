@@ -11,6 +11,7 @@ import (
 
 	"dorker/internal/handlers"
 	"dorker/internal/handlers/mocks"
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -27,7 +28,7 @@ func strPtr(v string) *string {
 
 func TestJobHandlerConstructorValidation(t *testing.T) {
 	svc := mocks.NewMockJobService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := handlers.NewJobHandler(nil, logger)
 	require.ErrorIs(t, err, handlers.ErrNilService)
@@ -38,7 +39,7 @@ func TestJobHandlerConstructorValidation(t *testing.T) {
 
 func TestJobHandlerListAndDetailContracts(t *testing.T) {
 	svc := mocks.NewMockJobService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewJobHandler(svc, logger)
 	require.NoError(t, err)
@@ -110,7 +111,7 @@ func TestJobHandlerListAndDetailContracts(t *testing.T) {
 
 func TestJobHandlerScrapeEndpoint(t *testing.T) {
 	svc := mocks.NewMockJobService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewJobHandler(svc, logger)
 	require.NoError(t, err)

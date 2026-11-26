@@ -12,6 +12,7 @@ import (
 
 	"dorker/internal/handlers"
 	"dorker/internal/handlers/mocks"
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -24,7 +25,7 @@ import (
 
 func TestMatchHandlerConstructorValidation(t *testing.T) {
 	svc := mocks.NewMockMatchService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := handlers.NewMatchHandler(nil, logger)
 	require.ErrorIs(t, err, handlers.ErrNilService)
@@ -35,7 +36,7 @@ func TestMatchHandlerConstructorValidation(t *testing.T) {
 
 func TestMatchHandlerListCountsAndLookupRoutes(t *testing.T) {
 	svc := mocks.NewMockMatchService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewMatchHandler(svc, logger)
 	require.NoError(t, err)
@@ -112,7 +113,7 @@ func TestMatchHandlerListCountsAndLookupRoutes(t *testing.T) {
 
 func TestMatchHandlerDebugReportStatusAndErrors(t *testing.T) {
 	svc := mocks.NewMockMatchService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewMatchHandler(svc, logger)
 	require.NoError(t, err)

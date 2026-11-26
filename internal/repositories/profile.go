@@ -16,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -30,10 +31,11 @@ var (
 )
 
 type ProfileRepository struct {
-	db *sqlx.DB
+	db     *sqlx.DB
+	logger logger.Logger
 }
 
-func NewProfileRepository(db *sqlx.DB, cfg *Config) (*ProfileRepository, error) {
+func NewProfileRepository(db *sqlx.DB, cfg *Config, log logger.Logger) (*ProfileRepository, error) {
 	if db == nil {
 		return nil, ErrNilDB
 	}
@@ -42,7 +44,11 @@ func NewProfileRepository(db *sqlx.DB, cfg *Config) (*ProfileRepository, error) 
 		return nil, ErrNilConfig
 	}
 
-	return &ProfileRepository{db: db}, nil
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
+	return &ProfileRepository{db: db, logger: log}, nil
 }
 
 type profileRow struct {
@@ -298,6 +304,8 @@ func (r *ProfileRepository) GetProfile(ctx context.Context, userID int) (*models
 		return nil
 	})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "get profile failed", "user_id", userID, "error", err)
+
 		return nil, fmt.Errorf("get profile: %w", err)
 	}
 
@@ -484,6 +492,8 @@ func (r *ProfileRepository) UpdateProfile(
 		return err
 	})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "update profile failed", "user_id", userID, "error", err)
+
 		return nil, fmt.Errorf("update profile: %w", err)
 	}
 

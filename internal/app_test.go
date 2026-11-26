@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"dorker/internal"
+	"dorker/internal/logger"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/jmoiron/sqlx"
@@ -52,8 +53,10 @@ func TestDefineMatchIterationAndAdjustRuntimeVersions(t *testing.T) {
 }
 
 func TestNewRouterHealthCORSAndRecovery(t *testing.T) {
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-	router := internal.NewRouter(logger, nil)
+	log, err := logger.New(slog.NewJSONHandler(io.Discard, nil))
+	require.NoError(t, err)
+
+	router := internal.NewRouter(log, nil)
 
 	// /health returns 200 OK JSON.
 	healthRec := httptest.NewRecorder()
@@ -83,6 +86,24 @@ func TestNewRouterHealthCORSAndRecovery(t *testing.T) {
 }
 
 func TestBuildAppWithDBFullWiring(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		log   internal.LogConfig
+		level slog.Level
+	}{
+		{name: "default JSON info", level: slog.LevelInfo},
+		{name: "JSON error", log: internal.LogConfig{Level: "error", Format: "json"}, level: slog.LevelError},
+		{name: "text debug", log: internal.LogConfig{Level: "debug", Format: "text"}, level: slog.LevelDebug},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			testBuildAppWithDBFullWiring(t, tc.log, tc.level)
+		})
+	}
+}
+
+func testBuildAppWithDBFullWiring(t *testing.T, logCfg internal.LogConfig, expectedLevel slog.Level) {
+	t.Helper()
+
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
 
@@ -117,6 +138,7 @@ func TestBuildAppWithDBFullWiring(t *testing.T) {
 	require.NoError(t, os.WriteFile(promptPath, []byte("Synthetic cover letter prompt"), 0o600))
 
 	cfg := &internal.Config{
+		Log: logCfg,
 		App: internal.AppConfig{
 			ProfileXMLPath:        xmlPath,
 			CoverLetterPromptPath: promptPath,
@@ -133,12 +155,12 @@ func TestBuildAppWithDBFullWiring(t *testing.T) {
 		WithArgs("0.3.1", "jev-1.14.0").
 		WillReturnRows(sqlmock.NewRows([]string{"coalesce"}).AddRow(2))
 
-	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
-
-	app, err := internal.BuildAppWithDB(t.Context(), sqlx.NewDb(db, "postgres"), cfg, logger)
+	app, err := internal.BuildAppWithDB(t.Context(), sqlx.NewDb(db, "postgres"), cfg)
 	require.NoError(t, err)
 	require.NotNil(t, app)
 	require.NotNil(t, app.Server)
+	require.NotNil(t, app.Logger)
+	assert.Equal(t, expectedLevel, app.Logger.Level())
 	require.NotNil(t, app.ClassificationWorker)
 	require.NotNil(t, app.SummaryWorker)
 	require.NotNil(t, app.TypeSafeClient)
@@ -155,4 +177,32 @@ func TestBuildAppWithDBFullWiring(t *testing.T) {
 	optionsRec := httptest.NewRecorder()
 	app.Server.Handler.ServeHTTP(optionsRec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/profile/options", nil))
 	assert.Equal(t, http.StatusOK, optionsRec.Code)
+}
+
+func TestAppSetupRejectsInvalidLoggingConfiguration(t *testing.T) {
+	for _, cfg := range []internal.LogConfig{
+		{Level: "invalid"},
+		{Format: "invalid"},
+	} {
+		t.Run(cfg.Level+cfg.Format, func(t *testing.T) {
+			// Invalid logging configuration fails before touching the database.
+			app, err := internal.SetupHTTPServer(t.Context(), &internal.Config{Log: cfg})
+			require.Error(t, err)
+			assert.Nil(t, app)
+
+			if cfg.Format != "" {
+				assert.ErrorIs(t, err, internal.ErrInvalidLogFormat)
+			}
+
+			db, mock, err := sqlmock.New()
+			require.NoError(t, err)
+
+			defer func() { _ = db.Close() }()
+
+			app, err = internal.BuildAppWithDB(t.Context(), sqlx.NewDb(db, "postgres"), &internal.Config{Log: cfg})
+			require.Error(t, err)
+			assert.Nil(t, app)
+			assert.NoError(t, mock.ExpectationsWereMet())
+		})
+	}
 }

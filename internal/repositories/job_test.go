@@ -48,20 +48,20 @@ func TestNewJobRepository(t *testing.T) {
 		{name: "both nil", want: repositories.ErrNilDB},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			repo, err := repositories.NewJobRepository(tt.db, tt.cfg)
+			repo, err := repositories.NewJobRepository(tt.db, tt.cfg, repositoryLogger(t))
 			require.ErrorIs(t, err, tt.want)
 			assert.Nil(t, repo)
 		})
 	}
 
-	repo, err := repositories.NewJobRepository(db, cfg)
+	repo, err := repositories.NewJobRepository(db, cfg, repositoryLogger(t))
 	require.NoError(t, err)
 	assert.NotNil(t, repo)
 }
 
 func TestGetJobByIDHydratesNullableFields(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectQuery("SELECT .*j.id.*").WithArgs("job-1").WillReturnRows(
@@ -80,7 +80,7 @@ func TestGetJobByIDHydratesNullableFields(t *testing.T) {
 
 func TestGetJobByIDMissingCompanyAndJob(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectQuery("SELECT .*j.id.*").WithArgs("orphan").WillReturnRows(
@@ -105,7 +105,7 @@ func TestGetJobByIDPropagatesReadErrors(t *testing.T) {
 	for _, stage := range []string{"query", "scan", "rows"} {
 		t.Run(stage, func(t *testing.T) {
 			db, mock := newJobMock(t)
-			repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+			repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			failure := errors.New("read failed")
@@ -134,7 +134,7 @@ func TestGetJobByIDPropagatesReadErrors(t *testing.T) {
 
 func TestListJobsCommitsSnapshot(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectBegin()
@@ -152,7 +152,7 @@ func TestListJobsCommitsSnapshot(t *testing.T) {
 
 func TestListJobsHydratesPage(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectBegin()
@@ -175,7 +175,7 @@ func TestListJobsHydratesPage(t *testing.T) {
 
 func TestListJobsRollsBackOnRowsError(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	failure := errors.New("page iteration failed")
@@ -198,7 +198,7 @@ func TestListJobsRollsBackOnFailure(t *testing.T) {
 	for _, stage := range []string{"begin", "count", "page", "commit"} {
 		t.Run(stage, func(t *testing.T) {
 			db, mock := newJobMock(t)
-			repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+			repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			failure := errors.New("database failure")
@@ -235,7 +235,7 @@ func TestListJobsRollsBackOnFailure(t *testing.T) {
 
 func TestJobRepositoryCanceledContext(t *testing.T) {
 	db, _ := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -251,7 +251,7 @@ func jobTestPtr[T any](value T) *T {
 
 func TestSaveJobBindsNamedParameters(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	fetchedAt := time.Date(2026, time.November, 25, 12, 0, 0, 0, time.UTC)
@@ -323,7 +323,7 @@ func TestSaveJobBindsDefaults(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db, mock := newJobMock(t)
-			repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+			repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			input := models.ScrapedJob{
@@ -353,7 +353,7 @@ func TestSaveJobBindsDefaults(t *testing.T) {
 
 func TestSaveJobPropagatesQueryError(t *testing.T) {
 	db, mock := newJobMock(t)
-	repo, err := repositories.NewJobRepository(db, &repositories.Config{})
+	repo, err := repositories.NewJobRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	failure := errors.New("insert failed")

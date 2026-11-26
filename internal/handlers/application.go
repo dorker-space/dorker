@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -251,11 +252,11 @@ func decodePatchQuestions(raw json.RawMessage) ([]models.Question, error) {
 // ApplicationHandler exposes HTTP endpoints for creating, reading, editing, and regenerating applications.
 type ApplicationHandler struct {
 	service ApplicationService
-	logger  Logger
+	logger  logger.Logger
 }
 
 // NewApplicationHandler constructs an ApplicationHandler with validated dependencies.
-func NewApplicationHandler(service ApplicationService, logger Logger) (*ApplicationHandler, error) {
+func NewApplicationHandler(service ApplicationService, logger logger.Logger) (*ApplicationHandler, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}

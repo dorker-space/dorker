@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/jmoiron/sqlx"
@@ -21,10 +22,11 @@ const (
 
 // JobRepository persists jobs and retrieves hydrated jobs from PostgreSQL.
 type JobRepository struct {
-	db *sqlx.DB
+	db     *sqlx.DB
+	logger logger.Logger
 }
 
-func NewJobRepository(db *sqlx.DB, cfg *Config) (*JobRepository, error) {
+func NewJobRepository(db *sqlx.DB, cfg *Config, log logger.Logger) (*JobRepository, error) {
 	if db == nil {
 		return nil, ErrNilDB
 	}
@@ -33,7 +35,11 @@ func NewJobRepository(db *sqlx.DB, cfg *Config) (*JobRepository, error) {
 		return nil, ErrNilConfig
 	}
 
-	return &JobRepository{db: db}, nil
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
+	return &JobRepository{db: db, logger: log}, nil
 }
 
 type jobRow struct {
@@ -122,6 +128,8 @@ const (
 func (r *JobRepository) ListJobs(ctx context.Context, limit, offset int) ([]models.Job, int, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "begin job listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("begin job listing: %w", err)
 	}
 
@@ -129,15 +137,21 @@ func (r *JobRepository) ListJobs(ctx context.Context, limit, offset int) ([]mode
 
 	var total int
 	if err := tx.GetContext(ctx, &total, listJobsCountQuery); err != nil {
+		r.logger.ErrorContext(ctx, "count jobs failed", "error", err)
+
 		return nil, 0, fmt.Errorf("count jobs: %w", err)
 	}
 
 	rows := []jobRow{}
 	if err := tx.SelectContext(ctx, &rows, listJobsQuery, limit, offset); err != nil {
+		r.logger.ErrorContext(ctx, "list jobs failed", "limit", limit, "offset", offset, "error", err)
+
 		return nil, 0, fmt.Errorf("list jobs: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
+		r.logger.ErrorContext(ctx, "commit job listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("commit job listing: %w", err)
 	}
 
@@ -175,6 +189,8 @@ func (r *JobRepository) GetJobByID(ctx context.Context, jobID string) (*models.J
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
+
+		r.logger.ErrorContext(ctx, "get job by ID failed", "job_id", jobID, "error", err)
 
 		return nil, fmt.Errorf("get job by ID: %w", err)
 	}
@@ -276,11 +292,15 @@ func (r *JobRepository) SaveJob(ctx context.Context, job models.ScrapedJob) (*mo
 
 	boundQuery, args, err := r.db.BindNamed(saveJobQuery, params)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "bind job parameters failed", "job_id", job.ID, "error", err)
+
 		return nil, fmt.Errorf("bind job parameters: %w", err)
 	}
 
 	var row jobRow
 	if err := r.db.GetContext(ctx, &row, boundQuery, args...); err != nil {
+		r.logger.ErrorContext(ctx, "save job failed", "job_id", job.ID, "error", err)
+
 		return nil, fmt.Errorf("save job: %w", err)
 	}
 

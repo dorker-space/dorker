@@ -70,7 +70,7 @@ func receiveProfileOwnerResult(t *testing.T, results <-chan profileOwnerResult) 
 func TestProfileOwnerBootstrapSerializationIntegration(t *testing.T) {
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{})
+	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	tx, pid := profileOwnerTransaction(t)
@@ -116,7 +116,7 @@ func TestProfileOwnerBootstrapSerializationIntegration(t *testing.T) {
 func TestProfileOwnerLockCancellationIntegration(t *testing.T) {
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{})
+	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	_, err = repositoryTestDB.ExecContext(t.Context(), `INSERT INTO users (id) VALUES (73)`)

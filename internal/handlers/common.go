@@ -13,6 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"dorker/internal/logger"
 	"dorker/internal/services"
 
 	"github.com/google/uuid"
@@ -46,14 +47,6 @@ var (
 	ErrInvalidQueryParams = errors.New("invalid query parameters")
 )
 
-// Logger defines structured logging required by HTTP handlers and middleware.
-type Logger interface {
-	Info(msg string, args ...any)
-	Warn(msg string, args ...any)
-	Error(msg string, args ...any)
-	Debug(msg string, args ...any)
-}
-
 // ErrorResponse represents the standard HTTP JSON error payload.
 type ErrorResponse struct {
 	Detail string `json:"detail"`
@@ -86,7 +79,7 @@ func WriteErrorResponse(w http.ResponseWriter, status int, detail string) {
 	WriteJSONResponse(w, status, ErrorResponse{Detail: detail})
 }
 
-func writeInternalError(w http.ResponseWriter, logger Logger, logMsg string, err error, kv ...any) {
+func writeInternalError(w http.ResponseWriter, logger logger.Logger, logMsg string, err error, kv ...any) {
 	args := append([]any{"error", err}, kv...)
 	logger.Error(logMsg, args...)
 	WriteErrorResponse(w, http.StatusInternalServerError, detailRequestFailed)

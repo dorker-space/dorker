@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -83,11 +84,11 @@ func DiscussionMessageResponseFromDomain(msg models.DiscussionMessage) Discussio
 // DiscussionHandler exposes HTTP endpoints for per-match discussions and NDJSON streaming.
 type DiscussionHandler struct {
 	service DiscussionService
-	logger  Logger
+	logger  logger.Logger
 }
 
 // NewDiscussionHandler constructs a DiscussionHandler with validated dependencies.
-func NewDiscussionHandler(service DiscussionService, logger Logger) (*DiscussionHandler, error) {
+func NewDiscussionHandler(service DiscussionService, logger logger.Logger) (*DiscussionHandler, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}

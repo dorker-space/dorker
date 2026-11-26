@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -37,7 +38,7 @@ type SummaryWorkerConfig struct {
 type SummaryWorker struct {
 	matches      SummaryMatchRepository
 	generator    SummaryGenerator
-	logger       Logger
+	logger       logger.Logger
 	pollInterval time.Duration
 	batchSize    int
 	notifyCh     chan struct{}
@@ -47,7 +48,7 @@ type SummaryWorker struct {
 func NewSummaryWorker(
 	matches SummaryMatchRepository,
 	generator SummaryGenerator,
-	logger Logger,
+	logger logger.Logger,
 	cfg SummaryWorkerConfig,
 ) (*SummaryWorker, error) {
 	if matches == nil {

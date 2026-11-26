@@ -19,7 +19,7 @@ func newProfileIntegrationRepository(t *testing.T) *repositories.ProfileReposito
 	t.Helper()
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{})
+	repo, err := repositories.NewProfileRepository(repositoryTestDB, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo

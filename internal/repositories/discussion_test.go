@@ -52,15 +52,15 @@ func discussionTestRows(message models.DiscussionMessage, metadata string) *sqlm
 func TestDiscussionRepositoryConstructor(t *testing.T) {
 	db, _ := newDiscussionMock(t)
 
-	repo, err := repositories.NewDiscussionRepository(nil, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(nil, &repositories.Config{}, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilDB)
 	assert.Nil(t, repo)
 
-	repo, err = repositories.NewDiscussionRepository(db, nil)
+	repo, err = repositories.NewDiscussionRepository(db, nil, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilConfig)
 	assert.Nil(t, repo)
 
-	repo, err = repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err = repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 	assert.NotNil(t, repo)
 }
@@ -69,7 +69,7 @@ func TestDiscussionSaveBindsSuppliedValues(t *testing.T) {
 	for _, nilMetadata := range []bool{false, true} {
 		t.Run(map[bool]string{false: "nested metadata", true: "nil metadata"}[nilMetadata], func(t *testing.T) {
 			db, mock := newDiscussionMock(t)
-			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			message := discussionTestMessage()
@@ -96,7 +96,7 @@ func TestDiscussionSaveBindsSuppliedValues(t *testing.T) {
 
 func TestDiscussionSavePreservesZeroIDAndTimestamp(t *testing.T) {
 	db, mock := newDiscussionMock(t)
-	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	message := discussionTestMessage()
@@ -112,7 +112,7 @@ func TestDiscussionSavePreservesZeroIDAndTimestamp(t *testing.T) {
 
 func TestDiscussionSaveEncodingError(t *testing.T) {
 	db, _ := newDiscussionMock(t)
-	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	message := discussionTestMessage()
@@ -125,7 +125,7 @@ func TestDiscussionSaveEncodingError(t *testing.T) {
 
 func TestDiscussionHistoryMapsNumbersWithoutPrecisionLoss(t *testing.T) {
 	db, mock := newDiscussionMock(t)
-	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	message := discussionTestMessage()
@@ -147,7 +147,7 @@ func TestDiscussionHistoryMapsNumbersWithoutPrecisionLoss(t *testing.T) {
 
 func TestDiscussionHistoryEmpty(t *testing.T) {
 	db, mock := newDiscussionMock(t)
-	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	mock.ExpectQuery("SELECT .* FROM discussion_messages").
@@ -175,7 +175,7 @@ func TestDiscussionHistoryRejectsInvalidStoredValues(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, mock := newDiscussionMock(t)
-			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			message := discussionTestMessage()
@@ -194,7 +194,7 @@ func TestDiscussionRepositoryPreservesDatabaseErrors(t *testing.T) {
 	for _, operation := range []string{"save", "history", "iteration"} {
 		t.Run(operation, func(t *testing.T) {
 			db, mock := newDiscussionMock(t)
-			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+			repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 			require.NoError(t, err)
 
 			failure := &pq.Error{Code: "23505", Constraint: "discussion_messages_one_start"}
@@ -226,7 +226,7 @@ func TestDiscussionRepositoryPreservesDatabaseErrors(t *testing.T) {
 
 func TestDiscussionRepositoryCanceledContext(t *testing.T) {
 	db, _ := newDiscussionMock(t)
-	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(db, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	ctx, cancel := context.WithCancel(t.Context())

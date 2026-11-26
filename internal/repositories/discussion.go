@@ -9,6 +9,7 @@ import (
 	"io"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -16,10 +17,11 @@ import (
 )
 
 type DiscussionRepository struct {
-	db *sqlx.DB
+	db     *sqlx.DB
+	logger logger.Logger
 }
 
-func NewDiscussionRepository(db *sqlx.DB, cfg *Config) (*DiscussionRepository, error) {
+func NewDiscussionRepository(db *sqlx.DB, cfg *Config, log logger.Logger) (*DiscussionRepository, error) {
 	if db == nil {
 		return nil, ErrNilDB
 	}
@@ -28,7 +30,11 @@ func NewDiscussionRepository(db *sqlx.DB, cfg *Config) (*DiscussionRepository, e
 		return nil, ErrNilConfig
 	}
 
-	return &DiscussionRepository{db: db}, nil
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
+	return &DiscussionRepository{db: db, logger: log}, nil
 }
 
 type discussionMessageRow struct {
@@ -121,10 +127,14 @@ const saveDiscussionMessageQuery = `
 func (r *DiscussionRepository) Save(ctx context.Context, message models.DiscussionMessage) error {
 	row, err := discussionMessageFromDomain(message)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "encode discussion message failed", "match_id", message.MatchID, "error", err)
+
 		return err
 	}
 
 	if _, err := r.db.NamedExecContext(ctx, saveDiscussionMessageQuery, row); err != nil {
+		r.logger.ErrorContext(ctx, "save discussion message failed", "match_id", message.MatchID, "error", err)
+
 		return fmt.Errorf("save discussion message: %w", err)
 	}
 
@@ -151,6 +161,8 @@ func (r *DiscussionRepository) History(
 ) ([]models.DiscussionMessage, error) {
 	rows := []discussionMessageRow{}
 	if err := r.db.SelectContext(ctx, &rows, discussionHistoryQuery, matchID, userID, chatID); err != nil {
+		r.logger.ErrorContext(ctx, "read discussion history failed", "match_id", matchID, "error", err)
+
 		return nil, fmt.Errorf("read discussion history: %w", err)
 	}
 
@@ -158,6 +170,8 @@ func (r *DiscussionRepository) History(
 	for i, row := range rows {
 		message, err := row.ToDomain()
 		if err != nil {
+			r.logger.ErrorContext(ctx, "map discussion message failed", "match_id", matchID, "message_id", row.ID, "error", err)
+
 			return nil, fmt.Errorf("map discussion message %s: %w", row.ID, err)
 		}
 

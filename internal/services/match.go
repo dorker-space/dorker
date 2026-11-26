@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/repositories"
 
@@ -35,11 +36,11 @@ type MatchRepository interface {
 // MatchService exposes match queries, statistics, reporting, and pipeline status updates.
 type MatchService struct {
 	repo   MatchRepository
-	logger Logger
+	logger logger.Logger
 }
 
 // NewMatchService constructs a MatchService with validated dependencies.
-func NewMatchService(repo MatchRepository, logger Logger) (*MatchService, error) {
+func NewMatchService(repo MatchRepository, logger logger.Logger) (*MatchService, error) {
 	if repo == nil {
 		return nil, ErrNilRepository
 	}
@@ -63,6 +64,8 @@ func (s *MatchService) ListMatches(
 ) ([]models.MatchedJob, int, error) {
 	jobs, total, err := s.repo.GetMatches(ctx, tiers, pipelineStatusStrings(statuses), limit, offset)
 	if err != nil {
+		s.logger.ErrorContext(ctx, "list matches failed", "error", err)
+
 		return nil, 0, err
 	}
 
@@ -83,6 +86,8 @@ func (s *MatchService) ListApplicationMatches(
 ) ([]models.MatchedJob, int, error) {
 	jobs, total, err := s.repo.GetApplicationMatches(ctx, tiers, pipelineStatusStrings(statuses), limit, offset)
 	if err != nil {
+		s.logger.ErrorContext(ctx, "list application matches failed", "error", err)
+
 		return nil, 0, err
 	}
 

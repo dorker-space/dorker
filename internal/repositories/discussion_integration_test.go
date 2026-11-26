@@ -20,7 +20,7 @@ func integrationDiscussionRepo(t *testing.T) *repositories.DiscussionRepository 
 	t.Helper()
 	resetRepositoryTestDB(t)
 
-	repo, err := repositories.NewDiscussionRepository(repositoryTestDB, &repositories.Config{})
+	repo, err := repositories.NewDiscussionRepository(repositoryTestDB, &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo

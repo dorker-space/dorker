@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -105,11 +106,11 @@ func JobResponseFromDomain(job models.Job) JobResponse {
 // JobHandler exposes HTTP endpoints for job queries and live scraping.
 type JobHandler struct {
 	service JobService
-	logger  Logger
+	logger  logger.Logger
 }
 
 // NewJobHandler constructs a JobHandler with validated dependencies.
-func NewJobHandler(service JobService, logger Logger) (*JobHandler, error) {
+func NewJobHandler(service JobService, logger logger.Logger) (*JobHandler, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}

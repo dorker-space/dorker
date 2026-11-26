@@ -6,6 +6,7 @@ cache/
 backups*
 *.jsonl
 /models/
+artifacts
 
 # Ignore all files inside prompt/ and any nested directories
 artifacts/data/prompts/**

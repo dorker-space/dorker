@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -25,9 +26,10 @@ var (
 type MatchRepository struct {
 	db     *sqlx.DB
 	config *MatchesConfig
+	logger logger.Logger
 }
 
-func NewMatchRepository(db *sqlx.DB, cfg *Config) (*MatchRepository, error) {
+func NewMatchRepository(db *sqlx.DB, cfg *Config, log logger.Logger) (*MatchRepository, error) {
 	if db == nil {
 		return nil, ErrNilDB
 	}
@@ -36,9 +38,14 @@ func NewMatchRepository(db *sqlx.DB, cfg *Config) (*MatchRepository, error) {
 		return nil, ErrNilConfig
 	}
 
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
 	return &MatchRepository{
 		db:     db,
 		config: &cfg.Matches,
+		logger: log,
 	}, nil
 }
 
@@ -237,6 +244,8 @@ func (r *MatchRepository) SaveMatch(ctx context.Context, match models.MatchedJob
 	if match.JobSummary != nil {
 		encoded, err := json.Marshal(match.JobSummary)
 		if err != nil {
+			r.logger.ErrorContext(ctx, "encode match summary failed", "match_id", match.ID, "error", err)
+
 			return nil, fmt.Errorf("encode match summary: %w", err)
 		}
 
@@ -255,16 +264,22 @@ func (r *MatchRepository) SaveMatch(ctx context.Context, match models.MatchedJob
 
 	query, args, err := r.db.BindNamed(saveMatchQuery, params)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "bind match parameters failed", "match_id", match.ID, "error", err)
+
 		return nil, fmt.Errorf("bind match: %w", err)
 	}
 
 	var row matchRow
 	if err := r.db.GetContext(ctx, &row, query, args...); err != nil {
+		r.logger.ErrorContext(ctx, "save match failed", "match_id", match.ID, "job_id", match.JobID, "error", err)
+
 		return nil, fmt.Errorf("save match: %w", err)
 	}
 
 	saved, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map saved match failed", "match_id", match.ID, "error", err)
+
 		return nil, err
 	}
 
@@ -338,6 +353,8 @@ func (r *MatchRepository) GetMatchedJobs(ctx context.Context, timeInterval time.
 
 	rows := []jobRow{}
 	if err := r.db.SelectContext(ctx, &rows, getMatchedJobsQuery, r.minimumVersion(), interval, limit); err != nil {
+		r.logger.ErrorContext(ctx, "get matched jobs failed", "interval", interval, "limit", limit, "error", err)
+
 		return nil, fmt.Errorf("get matched jobs: %w", err)
 	}
 
@@ -359,6 +376,8 @@ const getPendingSummaryMatchIDsQuery = `
 func (r *MatchRepository) GetPendingSummaryMatchIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
 	ids := []uuid.UUID{}
 	if err := r.db.SelectContext(ctx, &ids, getPendingSummaryMatchIDsQuery, r.minimumVersion(), limit); err != nil {
+		r.logger.ErrorContext(ctx, "get pending summary match IDs failed", "limit", limit, "error", err)
+
 		return nil, fmt.Errorf("get pending summary match IDs: %w", err)
 	}
 
@@ -382,11 +401,15 @@ func (r *MatchRepository) ReportMatch(ctx context.Context, matchID uuid.UUID, me
 
 	result, err := r.db.ExecContext(ctx, reportMatchQuery, message, matchID)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "report match failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("report match: %w", err)
 	}
 
 	affected, err := result.RowsAffected()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "read report match affected rows failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("report match affected rows: %w", err)
 	}
 
@@ -405,10 +428,14 @@ const updateSummaryQuery = `
 func (r *MatchRepository) UpdateSummary(ctx context.Context, matchID uuid.UUID, summary models.JobAnalytics) error {
 	encoded, err := json.Marshal(summary)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "encode match summary failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("encode match summary: %w", err)
 	}
 
 	if _, err := r.db.ExecContext(ctx, updateSummaryQuery, matchID, string(encoded)); err != nil {
+		r.logger.ErrorContext(ctx, "update match summary failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("update match summary: %w", err)
 	}
 
@@ -432,6 +459,8 @@ func (r *MatchRepository) UpdatePipelineStatus(ctx context.Context, matchID uuid
 			return ErrMatchNotFound
 		}
 
+		r.logger.ErrorContext(ctx, "update match pipeline status failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("update match pipeline status: %w", err)
 	}
 
@@ -451,6 +480,8 @@ func (r *MatchRepository) GetMatchDebug(ctx context.Context, matchID uuid.UUID) 
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrMatchNotFound
 		}
+
+		r.logger.ErrorContext(ctx, "get match debug failed", "match_id", matchID, "error", err)
 
 		return nil, fmt.Errorf("get match debug: %w", err)
 	}
@@ -506,11 +537,15 @@ func (r *MatchRepository) GetJobByMatchID(ctx context.Context, matchID uuid.UUID
 			return nil, nil
 		}
 
+		r.logger.ErrorContext(ctx, "get job by match ID failed", "match_id", matchID, "error", err)
+
 		return nil, fmt.Errorf("get job by match ID: %w", err)
 	}
 
 	job, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map job by match ID failed", "match_id", matchID, "error", err)
+
 		return nil, err
 	}
 
@@ -562,11 +597,15 @@ func (r *MatchRepository) GetLatestMatchByJobID(ctx context.Context, jobID strin
 			return nil, nil
 		}
 
+		r.logger.ErrorContext(ctx, "get latest match by job ID failed", "job_id", jobID, "error", err)
+
 		return nil, fmt.Errorf("get latest match by job ID: %w", err)
 	}
 
 	job, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map latest match by job ID failed", "job_id", jobID, "error", err)
+
 		return nil, err
 	}
 
@@ -623,11 +662,15 @@ func (r *MatchRepository) GetMatchedJob(ctx context.Context, tiers []models.Suit
 			return nil, nil
 		}
 
+		r.logger.ErrorContext(ctx, "get matched job failed", "offset", offset, "error", err)
+
 		return nil, fmt.Errorf("get matched job: %w", err)
 	}
 
 	job, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map matched job failed", "offset", offset, "error", err)
+
 		return nil, err
 	}
 
@@ -643,6 +686,8 @@ const appendQuestionQuery = `
 // AppendQuestion intentionally does not reject missing matches or soft-deleted jobs.
 func (r *MatchRepository) AppendQuestion(ctx context.Context, matchID uuid.UUID, question string) error {
 	if _, err := r.db.ExecContext(ctx, appendQuestionQuery, matchID, question); err != nil {
+		r.logger.ErrorContext(ctx, "append match question failed", "match_id", matchID, "error", err)
+
 		return fmt.Errorf("append match question: %w", err)
 	}
 
@@ -673,6 +718,8 @@ func (r *MatchRepository) GetMatchesStats(ctx context.Context, pipelineStatuses 
 		Total int    `db:"total"`
 	}
 	if err := r.db.SelectContext(ctx, &rows, getMatchesStatsQuery, r.minimumVersion(), pq.StringArray(pipelineStatuses)); err != nil {
+		r.logger.ErrorContext(ctx, "get matches stats failed", "error", err)
+
 		return models.MatchCounts{}, fmt.Errorf("get matches stats: %w", err)
 	}
 
@@ -778,6 +825,8 @@ const (
 func (r *MatchRepository) GetMatches(ctx context.Context, tiers []models.SuitabilityTier, statuses []string, limit, offset int) ([]models.Job, int, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "begin matches listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("begin matches listing: %w", err)
 	}
 
@@ -787,20 +836,28 @@ func (r *MatchRepository) GetMatches(ctx context.Context, tiers []models.Suitabi
 
 	var total int
 	if err := tx.GetContext(ctx, &total, getMatchesCountQuery, version, tierValues, statusValues); err != nil {
+		r.logger.ErrorContext(ctx, "count matches failed", "error", err)
+
 		return nil, 0, fmt.Errorf("count matches: %w", err)
 	}
 
 	rows := []matchedJobRow{}
 	if err := tx.SelectContext(ctx, &rows, getMatchesQuery, version, tierValues, statusValues, limit, offset); err != nil {
+		r.logger.ErrorContext(ctx, "list matches failed", "limit", limit, "offset", offset, "error", err)
+
 		return nil, 0, fmt.Errorf("list matches: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
+		r.logger.ErrorContext(ctx, "commit matches listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("commit matches listing: %w", err)
 	}
 
 	jobs, err := matchedJobsToDomain(rows)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map listed matches failed", "error", err)
+
 		return nil, 0, err
 	}
 
@@ -908,6 +965,8 @@ const (
 func (r *MatchRepository) GetApplicationMatches(ctx context.Context, tiers []models.SuitabilityTier, statuses []string, limit, offset int) ([]models.Job, int, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "begin application matches listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("begin application matches listing: %w", err)
 	}
 
@@ -917,20 +976,28 @@ func (r *MatchRepository) GetApplicationMatches(ctx context.Context, tiers []mod
 
 	var total int
 	if err := tx.GetContext(ctx, &total, getApplicationMatchesCountQuery, version, tierValues, statusValues); err != nil {
+		r.logger.ErrorContext(ctx, "count application matches failed", "error", err)
+
 		return nil, 0, fmt.Errorf("count application matches: %w", err)
 	}
 
 	rows := []matchedJobRow{}
 	if err := tx.SelectContext(ctx, &rows, getApplicationMatchesQuery, version, tierValues, statusValues, limit, offset); err != nil {
+		r.logger.ErrorContext(ctx, "list application matches failed", "limit", limit, "offset", offset, "error", err)
+
 		return nil, 0, fmt.Errorf("list application matches: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
+		r.logger.ErrorContext(ctx, "commit application matches listing failed", "error", err)
+
 		return nil, 0, fmt.Errorf("commit application matches listing: %w", err)
 	}
 
 	jobs, err := matchedJobsToDomain(rows)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map listed application matches failed", "error", err)
+
 		return nil, 0, err
 	}
 

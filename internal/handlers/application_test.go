@@ -11,6 +11,7 @@ import (
 
 	"dorker/internal/handlers"
 	"dorker/internal/handlers/mocks"
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -23,7 +24,7 @@ import (
 
 func TestApplicationHandlerConstructorValidation(t *testing.T) {
 	svc := mocks.NewMockApplicationService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := handlers.NewApplicationHandler(nil, logger)
 	require.ErrorIs(t, err, handlers.ErrNilService)
@@ -34,7 +35,7 @@ func TestApplicationHandlerConstructorValidation(t *testing.T) {
 
 func TestApplicationHandlerCRUDAndGenerationContracts(t *testing.T) {
 	svc := mocks.NewMockApplicationService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewApplicationHandler(svc, logger)
 	require.NoError(t, err)
@@ -120,7 +121,7 @@ func TestApplicationHandlerCRUDAndGenerationContracts(t *testing.T) {
 
 func TestApplicationHandlerValidationAndErrorMapping(t *testing.T) {
 	svc := mocks.NewMockApplicationService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewApplicationHandler(svc, logger)
 	require.NoError(t, err)

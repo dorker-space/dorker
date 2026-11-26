@@ -13,6 +13,7 @@ import (
 
 	"dorker/internal/handlers"
 	"dorker/internal/handlers/mocks"
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 	serviceMocks "dorker/internal/services/mocks"
@@ -26,7 +27,7 @@ import (
 
 func TestDiscussionHandlerConstructorValidation(t *testing.T) {
 	svc := mocks.NewMockDiscussionService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := handlers.NewDiscussionHandler(nil, logger)
 	require.ErrorIs(t, err, handlers.ErrNilService)
@@ -37,7 +38,7 @@ func TestDiscussionHandlerConstructorValidation(t *testing.T) {
 
 func TestDiscussionHandlerLifecycleAndSyncReply(t *testing.T) {
 	svc := mocks.NewMockDiscussionService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewDiscussionHandler(svc, logger)
 	require.NoError(t, err)
@@ -137,7 +138,7 @@ func TestDiscussionHandlerLifecycleAndSyncReply(t *testing.T) {
 
 func TestDiscussionHandlerNDJSONStreaming(t *testing.T) {
 	svc := mocks.NewMockDiscussionService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewDiscussionHandler(svc, logger)
 	require.NoError(t, err)

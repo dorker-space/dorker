@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 )
 
@@ -34,17 +35,23 @@ func WithRejectBlockThreshold(threshold float64) ProfileClassifierOption {
 // ProfileClassifier evaluates candidate profile blocks against a job description via TypeSafe Jev.
 type ProfileClassifier struct {
 	client               TypeSafeClient
+	logger               logger.Logger
 	rejectBlockThreshold float64
 }
 
 // NewProfileClassifier constructs a ProfileClassifier with optional threshold configuration.
-func NewProfileClassifier(client TypeSafeClient, opts ...ProfileClassifierOption) (*ProfileClassifier, error) {
+func NewProfileClassifier(client TypeSafeClient, log logger.Logger, opts ...ProfileClassifierOption) (*ProfileClassifier, error) {
 	if client == nil {
 		return nil, ErrNilTypeSafeClient
 	}
 
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
 	clf := &ProfileClassifier{
 		client:               client,
+		logger:               log,
 		rejectBlockThreshold: defaultRejectBlockThreshold,
 	}
 
@@ -84,6 +91,8 @@ func (c *ProfileClassifier) Classify(
 		},
 	})
 	if err != nil {
+		c.logger.ErrorContext(ctx, "classify profile materials failed", "job_id", job.ID, "error", err)
+
 		return nil, err
 	}
 

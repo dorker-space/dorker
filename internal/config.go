@@ -50,6 +50,8 @@ const (
 	defaultSummaryBatchSize          = 10
 	defaultDiscussionHistoryMessages = 12
 	defaultDiscussionHistoryChars    = 24000
+	defaultLogLevel                  = "info"
+	defaultLogFormat                 = "json"
 )
 
 // ErrMultipleConfigDocuments indicates a YAML configuration file contains more than one document.
@@ -64,6 +66,13 @@ type Config struct {
 	Workers      WorkersConfig      `yaml:"workers"`
 	Matches      MatchesConfig      `yaml:"matches"`
 	Applications ApplicationsConfig `yaml:"applications"`
+	Log          LogConfig          `yaml:"log"`
+}
+
+// LogConfig configures the process logger created in the composition root.
+type LogConfig struct {
+	Level  string `yaml:"level" env:"LOG_LEVEL"`
+	Format string `yaml:"format" env:"LOG_FORMAT"`
 }
 
 // AppConfig configures HTTP server bindings, CORS, timeouts, and local artifact paths.
@@ -169,6 +178,9 @@ func (c *Config) ApplyDefaults() {
 	c.applyAppDefaults()
 	c.applyPostgresAndProviderDefaults()
 	c.applyVersionAndWorkerDefaults()
+
+	setDefaultString(&c.Log.Level, defaultLogLevel)
+	setDefaultString(&c.Log.Format, defaultLogFormat)
 }
 
 func (c *Config) applyAppDefaults() {

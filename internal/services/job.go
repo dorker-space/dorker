@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -81,11 +82,11 @@ type JobService struct {
 	profile       LegacyProfileSnapshot
 	scraper       JobScraper
 	summarySignal SummarySignal
-	logger        Logger
+	logger        logger.Logger
 }
 
 // NewJobService constructs a JobService with optional live scraping capabilities.
-func NewJobService(repo JobRepository, logger Logger, opts ...JobServiceOption) (*JobService, error) {
+func NewJobService(repo JobRepository, logger logger.Logger, opts ...JobServiceOption) (*JobService, error) {
 	if repo == nil {
 		return nil, ErrNilRepository
 	}

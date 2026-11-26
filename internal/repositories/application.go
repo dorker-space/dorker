@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -28,9 +29,10 @@ const DefaultPendingApplicationPacketLimit = 1
 type ApplicationPacketRepository struct {
 	db     *sqlx.DB
 	config *ApplicationsConfig
+	logger logger.Logger
 }
 
-func NewApplicationPacketRepository(db *sqlx.DB, cfg *Config) (*ApplicationPacketRepository, error) {
+func NewApplicationPacketRepository(db *sqlx.DB, cfg *Config, log logger.Logger) (*ApplicationPacketRepository, error) {
 	if db == nil {
 		return nil, ErrNilDB
 	}
@@ -39,7 +41,11 @@ func NewApplicationPacketRepository(db *sqlx.DB, cfg *Config) (*ApplicationPacke
 		return nil, ErrNilConfig
 	}
 
-	return &ApplicationPacketRepository{db: db, config: &cfg.Applications}, nil
+	if log == nil {
+		return nil, ErrNilLogger
+	}
+
+	return &ApplicationPacketRepository{db: db, config: &cfg.Applications, logger: log}, nil
 }
 
 type applicationRow struct {
@@ -292,11 +298,15 @@ func (r *ApplicationPacketRepository) SavePacket(ctx context.Context, packet *mo
 
 	params, err := applicationParamsFromDomain(packet, r.config)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "encode application packet failed", "match_id", packet.MatchID, "error", err)
+
 		return nil, err
 	}
 
 	query, args, err := sqlx.Named(saveApplicationPacketQuery, params)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "bind application packet failed", "match_id", packet.MatchID, "error", err)
+
 		return nil, fmt.Errorf("bind application packet: %w", err)
 	}
 
@@ -306,11 +316,15 @@ func (r *ApplicationPacketRepository) SavePacket(ctx context.Context, packet *mo
 			return nil, ErrMatchNotFound
 		}
 
+		r.logger.ErrorContext(ctx, "save application packet failed", "match_id", packet.MatchID, "error", err)
+
 		return nil, fmt.Errorf("save application packet: %w", err)
 	}
 
 	saved, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map saved application packet failed", "match_id", packet.MatchID, "error", err)
+
 		return nil, err
 	}
 
@@ -343,11 +357,15 @@ func (r *ApplicationPacketRepository) GetPacketByID(ctx context.Context, packetI
 			return nil, nil
 		}
 
+		r.logger.ErrorContext(ctx, "get application packet failed", "application_id", packetID, "error", err)
+
 		return nil, fmt.Errorf("get application packet: %w", err)
 	}
 
 	packet, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map application packet failed", "application_id", packetID, "error", err)
+
 		return nil, err
 	}
 
@@ -391,6 +409,8 @@ const (
 func (r *ApplicationPacketRepository) ListPackets(ctx context.Context, matchID uuid.UUID, limit, offset int) ([]models.ApplicationPacket, int, error) {
 	tx, err := r.db.BeginTxx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
+		r.logger.ErrorContext(ctx, "begin application packet listing failed", "match_id", matchID, "error", err)
+
 		return nil, 0, fmt.Errorf("begin application packet listing: %w", err)
 	}
 
@@ -398,6 +418,8 @@ func (r *ApplicationPacketRepository) ListPackets(ctx context.Context, matchID u
 
 	var exists bool
 	if err := tx.GetContext(ctx, &exists, listApplicationPacketsParentQuery, matchID); err != nil {
+		r.logger.ErrorContext(ctx, "check application match failed", "match_id", matchID, "error", err)
+
 		return nil, 0, fmt.Errorf("check application match: %w", err)
 	}
 
@@ -407,15 +429,21 @@ func (r *ApplicationPacketRepository) ListPackets(ctx context.Context, matchID u
 
 	var total int
 	if err := tx.GetContext(ctx, &total, listApplicationPacketsCountQuery, matchID); err != nil {
+		r.logger.ErrorContext(ctx, "count application packets failed", "match_id", matchID, "error", err)
+
 		return nil, 0, fmt.Errorf("count application packets: %w", err)
 	}
 
 	rows := []applicationRow{}
 	if err := tx.SelectContext(ctx, &rows, listApplicationPacketsQuery, matchID, limit, offset); err != nil {
+		r.logger.ErrorContext(ctx, "list application packets failed", "match_id", matchID, "error", err)
+
 		return nil, 0, fmt.Errorf("list application packets: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
+		r.logger.ErrorContext(ctx, "commit application packet listing failed", "match_id", matchID, "error", err)
+
 		return nil, 0, fmt.Errorf("commit application packet listing: %w", err)
 	}
 
@@ -423,6 +451,8 @@ func (r *ApplicationPacketRepository) ListPackets(ctx context.Context, matchID u
 	for _, row := range rows {
 		packet, err := row.ToDomain()
 		if err != nil {
+			r.logger.ErrorContext(ctx, "map listed application packet failed", "match_id", matchID, "error", err)
+
 			return nil, 0, err
 		}
 
@@ -488,6 +518,8 @@ const getPendingApplicationPacketsQuery = `
 func (r *ApplicationPacketRepository) GetPendingPackets(ctx context.Context, limit int) ([]models.Job, error) {
 	rows := []applicationPendingRow{}
 	if err := r.db.SelectContext(ctx, &rows, getPendingApplicationPacketsQuery, limit); err != nil {
+		r.logger.ErrorContext(ctx, "get pending application packets failed", "limit", limit, "error", err)
+
 		return nil, fmt.Errorf("get pending application packets: %w", err)
 	}
 
@@ -495,11 +527,15 @@ func (r *ApplicationPacketRepository) GetPendingPackets(ctx context.Context, lim
 	for _, row := range rows {
 		job, err := row.matchedJobRow.ToDomain()
 		if err != nil {
+			r.logger.ErrorContext(ctx, "map application job failed", "error", err)
+
 			return nil, fmt.Errorf("map application job: %w", err)
 		}
 
 		packet, err := row.applicationRow.ToDomain()
 		if err != nil {
+			r.logger.ErrorContext(ctx, "map pending application packet failed", "error", err)
+
 			return nil, err
 		}
 
@@ -586,6 +622,8 @@ func (r *ApplicationPacketRepository) UpdatePacket(ctx context.Context, packetID
 
 	query, args, err := sqlx.Named(updateApplicationPacketQuery, params)
 	if err != nil {
+		r.logger.ErrorContext(ctx, "bind application update failed", "application_id", packetID, "error", err)
+
 		return nil, fmt.Errorf("bind application update: %w", err)
 	}
 
@@ -595,11 +633,15 @@ func (r *ApplicationPacketRepository) UpdatePacket(ctx context.Context, packetID
 			return nil, ErrApplicationPacketNotFound
 		}
 
+		r.logger.ErrorContext(ctx, "update application packet failed", "application_id", packetID, "error", err)
+
 		return nil, fmt.Errorf("update application packet: %w", err)
 	}
 
 	packet, err := row.ToDomain()
 	if err != nil {
+		r.logger.ErrorContext(ctx, "map updated application packet failed", "application_id", packetID, "error", err)
+
 		return nil, err
 	}
 

@@ -5,6 +5,7 @@ import "errors"
 var (
 	ErrNilDB     = errors.New("db cannot be nil")
 	ErrNilConfig = errors.New("config cannot be nil")
+	ErrNilLogger = errors.New("logger cannot be nil")
 )
 
 // Config holds repository-level runtime version and iteration settings.

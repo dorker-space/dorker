@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"dorker/internal/logger"
 	"dorker/internal/models"
 
 	"github.com/google/uuid"
@@ -80,7 +81,7 @@ type DiscussionService struct {
 	model           DiscussionModel
 	profile         LegacyProfileSnapshot
 	classifier      ProfileMaterialClassifier
-	logger          Logger
+	logger          logger.Logger
 	userID          int
 	chatID          int
 	historyMessages int
@@ -95,7 +96,7 @@ func NewDiscussionService(
 	model DiscussionModel,
 	profile LegacyProfileSnapshot,
 	classifier ProfileMaterialClassifier,
-	logger Logger,
+	logger logger.Logger,
 	cfg DiscussionConfig,
 ) (*DiscussionService, error) {
 	if repo == nil {

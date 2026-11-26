@@ -39,7 +39,7 @@ func newProfileMock(t *testing.T) (*repositories.ProfileRepository, sqlmock.Sqlm
 		assert.NoError(t, db.Close())
 	})
 
-	repo, err := repositories.NewProfileRepository(sqlx.NewDb(db, "postgres"), &repositories.Config{})
+	repo, err := repositories.NewProfileRepository(sqlx.NewDb(db, "postgres"), &repositories.Config{}, repositoryLogger(t))
 	require.NoError(t, err)
 
 	return repo, mock
@@ -178,7 +178,7 @@ func profileWriteArgs(details models.ProfileDetails) []driver.Value {
 }
 
 func TestProfileConstructorChecksDependencies(t *testing.T) {
-	_, err := repositories.NewProfileRepository(nil, &repositories.Config{})
+	_, err := repositories.NewProfileRepository(nil, &repositories.Config{}, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilDB)
 
 	db, _, err := sqlmock.New()
@@ -186,7 +186,7 @@ func TestProfileConstructorChecksDependencies(t *testing.T) {
 
 	defer func() { _ = db.Close() }()
 
-	_, err = repositories.NewProfileRepository(sqlx.NewDb(db, "postgres"), nil)
+	_, err = repositories.NewProfileRepository(sqlx.NewDb(db, "postgres"), nil, repositoryLogger(t))
 	require.ErrorIs(t, err, repositories.ErrNilConfig)
 }
 

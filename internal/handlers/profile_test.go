@@ -11,6 +11,7 @@ import (
 
 	"dorker/internal/handlers"
 	"dorker/internal/handlers/mocks"
+	logmocks "dorker/internal/logger/mocks"
 	"dorker/internal/models"
 	"dorker/internal/services"
 
@@ -23,7 +24,7 @@ import (
 
 func TestProfileHandlerConstructorValidation(t *testing.T) {
 	svc := mocks.NewMockProfileService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	_, err := handlers.NewProfileHandler(nil, logger)
 	require.ErrorIs(t, err, handlers.ErrNilService)
@@ -34,7 +35,7 @@ func TestProfileHandlerConstructorValidation(t *testing.T) {
 
 func TestProfileHandlerOptionsReadAndPatchContracts(t *testing.T) {
 	svc := mocks.NewMockProfileService(t)
-	logger := mocks.NewMockLogger(t)
+	logger := logmocks.NewMockLogger(t)
 
 	handler, err := handlers.NewProfileHandler(svc, logger)
 	require.NoError(t, err)
