@@ -1,0 +1,68 @@
+version: "2"
+run:
+  concurrency: 4
+  issues-exit-code: 1
+  tests: true
+linters:
+  default: none
+  enable:
+    # Core correctness & static analysis
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    # Error handling
+    - errorlint
+    - errname
+    - nilerr
+    # Context, HTTP & SQL resource safety
+    - bodyclose
+    - contextcheck
+    - fatcontext
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    # Security & subtle bugs
+    - copyloopvar
+    - durationcheck
+    - gosec
+    # Style, complexity & maintainability
+    - dupl
+    - funlen
+    - goconst
+    - gocritic
+    - gocyclo
+    - godot
+    - iface
+    - interfacebloat
+    - misspell
+    - nestif
+    - nolintlint
+    - prealloc
+    - revive
+    - unconvert
+    - unparam
+    - wastedassign
+    - wsl_v5
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - path: (.+)_test\.go
+        linters:
+          - dupl
+          - funlen
+          - goconst
+          - gosec
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true

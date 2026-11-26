@@ -1,0 +1,14 @@
+template: testify
+dir: "{{.InterfaceDir}}/mocks"
+pkgname: "mocks"
+structname: "{{.Mock}}{{.InterfaceName}}"
+filename: "{{.InterfaceName | snakecase}}_mock.go"
+formatter: goimports
+force-file-write: true
+packages:
+  dorker/internal/handlers:
+    config:
+      all: true
+  dorker/internal/services:
+    config:
+      all: true

@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+start_time=$(date +%s)
+
+if command -v go >/dev/null 2>&1; then
+  GO_BIN="$(go env GOROOT)/bin"
+  if [ -d "$GO_BIN" ]; then
+    PATH="$GO_BIN:$PATH"
+    export PATH
+    export GOTOOLCHAIN=local
+  fi
+fi
+
+echo "Running linter"
+if command -v golangci-lint >/dev/null 2>&1; then
+  golangci-lint run --config .golangci.yml ./...
+else
+  docker run --rm -v "$(pwd):/app" -w /app golangci/golangci-lint:v2.15-alpine \
+    golangci-lint run --config .golangci.yml ./...
+fi
+
+end_time=$(date +%s)
+elapsed=$((end_time - start_time))
+
+echo "Pre-commit checks completed in ${elapsed}s."
